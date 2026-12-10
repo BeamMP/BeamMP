@@ -73,7 +73,12 @@ const officialMaps = [
   "West Coast Usa",
 ]
 
-const state = {
+const SHARED_STATE_KEY = "__beammpSharedState"
+const SHARED_LISTENERS_DISPOSE_KEY = "__beammpStateListenersDispose"
+
+// Reuse the reactive state across UiModsChanged hot-reloads so mounted views
+// keep their download progress, auth, and server list intact.
+const state = globalThis[SHARED_STATE_KEY] || (globalThis[SHARED_STATE_KEY] = {
   isReady: ref(false),
   tosAccepted: ref(localStorage.getItem("tosAccepted") === "true"),
   launcherConnected: ref(false),
@@ -97,7 +102,7 @@ const state = {
   favorites: ref([]),
   recents: ref(loadRecents()),
   view: ref("servers"),
-}
+})
 
 let listenersReady = false
 let lastExtensionErrorNotificationAt = 0
@@ -623,48 +628,75 @@ function onLoadingInfo(payload) {
   state.loadingStatus.value = message
 }
 
+export function disposeListeners() {
+  if (typeof globalThis[SHARED_LISTENERS_DISPOSE_KEY] === "function") {
+    globalThis[SHARED_LISTENERS_DISPOSE_KEY]()
+    delete globalThis[SHARED_LISTENERS_DISPOSE_KEY]
+  }
+  listenersReady = false
+}
+
+export function resetSharedState() {
+  delete globalThis[SHARED_STATE_KEY]
+}
+
 function ensureListeners(events) {
   if (listenersReady) return
+  // Clean up listeners from any previous module evaluation after UiModsChanged
+  // so bridge events are never handled twice.
+  disposeListeners()
   listenersReady = true
 
-  events.on("onBeamMPServerListReceived", data => readServerList(data))
-  events.on("onBeamMPInfo", data => {
+  const boundListeners = []
+  const on = (eventName, handler) => {
+    events.on(eventName, handler)
+    boundListeners.push([eventName, handler])
+  }
+
+  on("onBeamMPServerListReceived", data => readServerList(data))
+  on("onBeamMPInfo", data => {
     state.beammpMetrics.value = {
       ...state.beammpMetrics.value,
       ...(data || {}),
     }
   })
-  events.on("LoadingInfo", payload => onLoadingInfo(payload))
-  events.on("onBeamMPLoggedIn", () => {
+  on("LoadingInfo", payload => onLoadingInfo(payload))
+  on("onBeamMPLoggedIn", () => {
     state.loggedIn.value = true
     state.loginError.value = ""
     requestServerList()
   })
-  events.on("onBeamMPLoginState", data => {
+  on("onBeamMPLoginState", data => {
     state.loggedIn.value = Boolean(data)
     if (state.loggedIn.value) requestServerList()
   })
-  events.on("onBeamMPLoginError", data => {
+  on("onBeamMPLoginError", data => {
     state.loginError.value = String(data || "Login failed")
   })
-  events.on("onBeamMPLauncherConnected", () => {
+  on("onBeamMPLauncherConnected", () => {
     state.launcherConnected.value = true
   })
-  events.on("onBeamMPLauncherConnectionLost", () => {
+  on("onBeamMPLauncherConnectionLost", () => {
     state.launcherConnected.value = false
   })
-  events.on("onBeamMPAuthReceived", data => {
+  on("onBeamMPAuthReceived", data => {
     if (!data || typeof data !== "object" || Object.keys(data).length === 0 || data?.Auth === 0) {
       state.loggedIn.value = false
     }
     state.auth.value = data || {}
   })
-  events.on("onBeamMPServerJoined", () => {
+  on("onBeamMPServerJoined", () => {
     state.loadingOverlayVisible.value = false
   })
-  events.on("onBeamMPDownloadSecurityPrompt", data => {
+  on("onBeamMPDownloadSecurityPrompt", data => {
     showSecurityPrompt(data?.message || "")
   })
+
+  globalThis[SHARED_LISTENERS_DISPOSE_KEY] = () => {
+    for (const [eventName, handler] of boundListeners) {
+      events.off(eventName, handler)
+    }
+  }
 }
 
 const availableTags = computed(() => {

@@ -116,7 +116,17 @@ local function loadServerMods()
 		local core_modmanager_workOffChangedMod = core_modmanager.workOffChangedMod
         for i = 1, amount, batchSize do
             for j = i, math.min(i + batchSize - 1, amount) do
-                core_modmanager_workOffChangedMod(modsDir[j], 'added')
+                local modPath = modsDir[j]
+                local modName = getModNameFromPath(modPath)
+                -- Skip whitelisted mods (e.g. BeamMP itself) and expected server mods that
+                -- are already active and mounted to avoid redundant activations and UI reloads.
+                local modEntry = core_modmanager.getModDB and core_modmanager.getModDB(modName) or nil
+                local alreadyLoadedServerMod = isModAllowed(modName)
+                    and modEntry and modEntry.active
+                    and FS:isMounted(modPath)
+                if not isModWhitelisted(modName) and not alreadyLoadedServerMod then
+                    core_modmanager_workOffChangedMod(modPath, 'added')
+                end
             end
             job.sleep(0)
         end
@@ -316,9 +326,18 @@ local function onUpdate(dt)
 	end
 end
 
+--- Check whether the BeamMP Vue UI entrypoint is still mounted in the VFS.
+-- Used by ui/ui-vue/mods/BeamMP/index.js during UiModsChanged refreshes to
+-- distinguish a collateral hot-reload from BeamMP itself being unloaded.
+-- @return boolean
+local function isBeamMPUiActive()
+	return FS:fileExists("/ui/ui-vue/mods/BeamMP/index.js") == true
+end
+
 M.reloadLuaReloadWithDelay = reloadLuaReloadWithDelay
 M.cleanUpSessionMods = cleanUpSessionMods
 M.isModWhitelisted = isModWhitelisted
+M.isBeamMPUiActive = isBeamMPUiActive
 M.loadServerMods = loadServerMods
 M.setServerMods = setServerMods
 M.getServerMods = getServerMods

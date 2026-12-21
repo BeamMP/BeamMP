@@ -123,6 +123,7 @@
             </div>
           </div>
         </div>
+      <form ref="chatBoxRef" class="chatbox" :style="chatBoxStyle" @submit.prevent="sendChat">
         <button
           class="buttons send-button"
 		  id="send-button"
@@ -158,6 +159,20 @@
             @keydown="onInputKeydown"
           />
         </div>
+        <input
+          ref="chatInputRef"
+          v-model="inputText"
+          class="chat2-message-input"
+          type="text"
+          maxlength="500"
+          autocomplete="off"
+          placeholder="Chat here"
+          aria-label="BeamMP chat message"
+          @focus="focusChat"
+          @click="focusChat"
+          @blur="blurChat"
+          @keydown="onInputKeydown"
+        />
         <button
 		  id="chat-horizontal-button"
           class="buttons swap-buttons"
@@ -895,6 +910,7 @@ function swapVertical() {
 function focusChat() {
   isFocused.value = true
   api.engineLua("setCEFFocus(true)")
+  api.engineLua("setCEFTyping(true)")
 }
 
 function blurChat(event) {
@@ -913,6 +929,7 @@ function handleChatOutsidePointerDown(event) {
     isFocused.value = false
     jumpToLatest()
   }
+  api.engineLua("setCEFTyping(false)")
 }
 
 function sendChat() {

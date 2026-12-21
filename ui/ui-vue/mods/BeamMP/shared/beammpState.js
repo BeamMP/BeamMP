@@ -22,6 +22,30 @@ const DEFAULT_FILTERS = {
   notFull: false,
   notEmpty: false,
   advancedPlayerCount: false,
+  showIncompatible: false,
+}
+
+// Network protocol version the BeamMP launcher speaks (BeamMP::kProtocolVersion in the launcher).
+// The mod is shipped by the launcher, so the two are released together and must be bumped together.
+// Servers publish theirs in the server list as `cversion`.
+const PROTOCOL_VERSION = { major: 3, minor: 0 }
+
+function parseProtocolVersion(text) {
+  const match = /^(\d+)\.(\d+)(?:\.\d+)?$/.exec(String(text ?? "").trim())
+  return match ? { major: Number(match[1]), minor: Number(match[2]) } : null
+}
+
+// Same rule the server applies when a launcher joins: the same major version, and a launcher
+// whose minor version is at least the server's.
+// Returns "compatible", "serverOutdated" (server needs an update), "launcherOutdated", or "unknown"
+// when there is no version to go on (a favorite or recent that isn't in the server list right now);
+// unknown servers can still be joined, and the launcher explains if the join is refused.
+function protocolCompatibility(cversion) {
+  if (cversion === undefined || cversion === null || String(cversion).trim() === "") return "unknown"
+  const server = parseProtocolVersion(cversion)
+  if (!server || server.major < PROTOCOL_VERSION.major) return "serverOutdated"
+  if (server.major > PROTOCOL_VERSION.major) return "launcherOutdated"
+  return PROTOCOL_VERSION.minor >= server.minor ? "compatible" : "launcherOutdated"
 }
 
 const tagThemes = {
@@ -263,6 +287,7 @@ function normalizeServer(server, listIndex) {
     endpoint,
     id: Number.isInteger(listIndex) ? `${endpoint}#${listIndex}` : endpoint,
     tagsList: formatServerTags(server?.tags || ""),
+    compatibility: protocolCompatibility(server?.cversion),
   }
 }
 
@@ -318,6 +343,10 @@ function applyFilters(items, view) {
     if (view === "recent" && !isRecent(server)) return false
 
     if (f.searchText && !server.strippedName.toLowerCase().includes(f.searchText.toLowerCase())) return false
+
+    // servers this launcher can't join are hidden unless asked for; favorites and recents keep them
+    // visible (marked) so players can see why a server they know no longer works
+    if (!["compatible", "unknown"].includes(server.compatibility) && !f.showIncompatible && view !== "favorites" && view !== "recent") return false
 
     const checks = []
 
@@ -511,6 +540,11 @@ async function connectToServer(ip, port, name = "", skipModWarning = false) {
   const usePort = Number(port || "30814")
   const endpoint = `${useIp}:${usePort}`
   const listedServer = state.servers.value.find(server => server.endpoint === endpoint)
+  if (listedServer && !["compatible", "unknown"].includes(listedServer.compatibility)) {
+    // the launcher would be refused by this server (or refuse it), so don't try
+    console.warn(`Not joining ${endpoint}: network protocol ${listedServer.cversion || "unknown"} is ${listedServer.compatibility}`)
+    return
+  }
   addRecent(listedServer || {
     ip: useIp,
     port: usePort,
@@ -715,6 +749,7 @@ const visibleServers = computed(() => {
         return normalizeServer({
           ...favorite,
           ...(liveServer || {}),
+          cversion: liveServer?.cversion, // only trust the live list's version, not a saved copy
         })
       })
     : state.view.value === "recent"
@@ -724,6 +759,7 @@ const visibleServers = computed(() => {
           return normalizeServer({
             ...recent,
             ...(liveServer || {}),
+            cversion: liveServer?.cversion, // only trust the live list's version, not a saved copy
           })
         })
     : state.servers.value
@@ -763,6 +799,7 @@ export function useBeamMPState(events) {
 
   return {
     state,
+    protocolVersion: `${PROTOCOL_VERSION.major}.${PROTOCOL_VERSION.minor}`,
     acceptTos,
     addFavorite,
     addRecent,

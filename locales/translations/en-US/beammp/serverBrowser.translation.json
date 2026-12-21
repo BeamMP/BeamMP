@@ -56,5 +56,11 @@
     "ui.beammp.serverBrowser.filters.advancedPlayerCount": "Advanced Player Count",
     "ui.beammp.serverBrowser.filters.advancedPlayerCountTooltip": "Set exact min and max player count filters",
     "ui.beammp.serverBrowser.visibleServers": "servers",
-    "ui.beammp.serverBrowser.filters.modSizeMax": "Unlimited"
+    "ui.beammp.serverBrowser.filters.modSizeMax": "Unlimited",
+    "ui.beammp.serverBrowser.filters.compatibility": "Compatibility",
+    "ui.beammp.serverBrowser.filters.showIncompatible": "Show incompatible servers",
+    "ui.beammp.serverBrowser.filters.showIncompatibleTooltip": "Also list servers that use a different BeamMP network protocol. You can't join them.",
+    "ui.beammp.serverBrowser.compatibility.serverOutdated": "This server runs an older BeamMP server version and can't be joined with your launcher. Ask the server owner to update the server.",
+    "ui.beammp.serverBrowser.compatibility.launcherOutdated": "This server needs a newer BeamMP launcher. Restart BeamMP to update.",
+    "ui.beammp.serverBrowser.compatibility.versions": "Network protocol (server / yours):"
 }

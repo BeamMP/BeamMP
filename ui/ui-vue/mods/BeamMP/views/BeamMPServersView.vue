@@ -62,7 +62,7 @@
             </tr>
             <template v-for="server in renderedServers" :key="server.id">
               <tr class="server-row"
-                :class="[serverCategoryClass(server), { selected: state.selectedServerId.value === server.id }]"
+                :class="[serverCategoryClass(server), { selected: state.selectedServerId.value === server.id, incompatible: !isJoinable(server) }]"
                 tabindex="0" @click="selectServer(server.id)" @keydown.enter.prevent="selectServer(server.id)"
                 @keydown.space.prevent="selectServer(server.id)">
                 <td class="location-cell">
@@ -141,8 +141,17 @@
                         formatBytes(server.modstotalsize) }}</small>
                     </section>
 
+                    <p v-if="!isJoinable(server)" class="incompatible-notice">
+                      {{ $tt(server.compatibility === "launcherOutdated"
+                        ? "ui.beammp.serverBrowser.compatibility.launcherOutdated"
+                        : "ui.beammp.serverBrowser.compatibility.serverOutdated") }}
+                      <small>{{ $tt("ui.beammp.serverBrowser.compatibility.versions") }}
+                        {{ server.cversion || "?" }} / {{ protocolVersion }}</small>
+                    </p>
+
                     <div class="actions">
-                      <BngButton @click.stop="join(server)">{{ $tt("ui.common.beammp.connect") }}</BngButton>
+                      <BngButton :disabled="!isJoinable(server)" @click.stop="join(server)">{{
+                        $tt("ui.common.beammp.connect") }}</BngButton>
                       <BngButton v-if="!isFavorite(server)" accent="secondary" @click.stop="addFavorite(server)">{{
                         $tt("ui.beammp.serverBrowser.addFavorite") }}</BngButton>
                       <BngButton v-else accent="secondary" @click.stop="removeFavorite(server)">{{
@@ -281,6 +290,19 @@
         </section>
 
         <section class="filter-group">
+          <h3>{{ $tt("ui.beammp.serverBrowser.filters.compatibility") }}</h3>
+          <label class="match-all">
+            <input type="checkbox" :checked="uiFilters.showIncompatible"
+              @change="event => updatePlayerCountFilter('showIncompatible', event.target.checked)" />
+            <span class="checkmark" aria-hidden="true" />
+            <span>
+              <strong>{{ $tt("ui.beammp.serverBrowser.filters.showIncompatible") }}</strong>
+              <small>{{ $tt("ui.beammp.serverBrowser.filters.showIncompatibleTooltip") }}</small>
+            </span>
+          </label>
+        </section>
+
+        <section class="filter-group">
           <h3>{{ $tt("ui.beammp.serverBrowser.filters.selectVersions") }}</h3>
           <div class="filter-options">
             <button v-for="version in availableVersions" :key="version" class="filter-option"
@@ -392,6 +414,7 @@ const {
   availableMaps,
   availableTags,
   availableVersions,
+  protocolVersion,
   officialMaps,
   clearRecents,
   connectToServer,
@@ -692,6 +715,7 @@ function normalizeFilters(filters = {}) {
     notFull: Boolean(source.notFull),
     notEmpty: Boolean(source.notEmpty),
     advancedPlayerCount: Boolean(source.advancedPlayerCount),
+    showIncompatible: Boolean(source.showIncompatible),
   }
 }
 
@@ -880,6 +904,11 @@ function serverCategoryClass(server) {
   if (server?.partner) return "category-partner"
   if (isFavorite(server)) return "category-favorite"
   return ""
+}
+
+// "unknown" (no version in the list) stays joinable: the launcher explains a refused join
+function isJoinable(server) {
+  return server?.compatibility === "compatible" || server?.compatibility === "unknown"
 }
 
 async function join(server) {
@@ -1676,6 +1705,23 @@ onBeforeUnmount(() => {
 
 .muted {
   color: var(--bng-cool-gray-300);
+}
+
+// servers this launcher can't join (older or newer network protocol)
+.server-row.incompatible td {
+  opacity: 0.45;
+}
+
+.incompatible-notice {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 0.22rem solid rgba(var(--bng-orange-500-rgb), 0.95);
+  background: rgba(var(--bng-orange-500-rgb), 0.12);
+
+  small {
+    display: block;
+    color: var(--bng-cool-gray-300);
+  }
 }
 
 .actions {

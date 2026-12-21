@@ -118,10 +118,13 @@ local function loadServerMods()
             for j = i, math.min(i + batchSize - 1, amount) do
                 local modPath = modsDir[j]
                 local modName = getModNameFromPath(modPath)
-                -- Skip whitelisted mods (e.g. BeamMP itself) and already-active mods so we
-                -- do not trigger redundant activations and UiModsChanged UI reloads.
+                -- Skip whitelisted mods (e.g. BeamMP itself) and expected server mods that
+                -- are already active and mounted to avoid redundant activations and UI reloads.
                 local modEntry = core_modmanager.getModDB and core_modmanager.getModDB(modName) or nil
-                if not isModWhitelisted(modName) and not (modEntry and modEntry.active) then
+                local alreadyLoadedServerMod = isModAllowed(modName)
+                    and modEntry and modEntry.active
+                    and FS:isMounted(modPath)
+                if not isModWhitelisted(modName) and not alreadyLoadedServerMod then
                     core_modmanager_workOffChangedMod(modPath, 'added')
                 end
             end

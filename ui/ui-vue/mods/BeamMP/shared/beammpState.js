@@ -331,7 +331,12 @@ function applyFilters(items, view) {
     }
 
     if (f.notFull) {
-      checks.push(Number(server.players || 0) != Number(server.maxplayers || 0))
+      const maxPlayers = Number(server.maxplayers)
+      checks.push(
+        !Number.isFinite(maxPlayers) ||
+        maxPlayers <= 0 ||
+        Number(server.players || 0) < maxPlayers
+      )
     }
 
     if (f.notEmpty) {

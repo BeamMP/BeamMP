@@ -1,5 +1,6 @@
 import { computed, ref } from "vue"
 import { useBridge } from "@/bridge"
+import { $translate } from "@/services/translation"
 
 // useBridge is a Vue composable, so initialise it from useBeamMPState() while
 // component setup is active, then retain its API for this shared state module.
@@ -535,6 +536,21 @@ async function logout() {
   state.auth.value = {}
 }
 
+function notifyIncompatibleServer(server) {
+  const reason = server.compatibility === "launcherOutdated" ? "launcherOutdated" : "serverOutdated"
+  const notification = bridgeApi.serializeToLua({
+    type: "error",
+    title: "BeamMP",
+    msg: $translate.instant(`ui.beammp.serverBrowser.compatibility.${reason}`),
+    config: {
+      closeButton: true,
+      timeOut: 8000,
+      extendedTimeOut: 2000,
+    },
+  })
+  engineLua(`guihooks.trigger("toastrMsg", ${notification})`)
+}
+
 async function connectToServer(ip, port, name = "", skipModWarning = false) {
   const useIp = (ip || "127.0.0.1").trim()
   const usePort = Number(port || "30814")
@@ -543,6 +559,7 @@ async function connectToServer(ip, port, name = "", skipModWarning = false) {
   if (listedServer && !["compatible", "unknown"].includes(listedServer.compatibility)) {
     // the launcher would be refused by this server (or refuse it), so don't try
     console.warn(`Not joining ${endpoint}: network protocol ${listedServer.cversion || "unknown"} is ${listedServer.compatibility}`)
+    notifyIncompatibleServer(listedServer)
     return
   }
   addRecent(listedServer || {

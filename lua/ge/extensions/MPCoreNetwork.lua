@@ -824,6 +824,16 @@ local function onDeserialized(data)
 	end
 end
 
+--- Called by the UI when its page has finished loading, also after the reloadUI in onExtensionLoaded.
+-- A map load that asks for the loading screen while the page is still reloading gets no answer, and the game then
+-- waits for it forever. That happens when joining right after leaving a server with mods, so ask again.
+local function onUIInitialised()
+	if isMpSession and core_gamestate.loading() then
+		log('W', 'onUIInitialised', 'A map is waiting for the loading screen, asking the UI to show it again')
+		guihooks.trigger('LoadingScreen', {active = true})
+	end
+end
+
 --- Triggered by BeamNG when the lua mod is loaded by the modmanager system.
 -- We use this to load our UI info and connect to the launcher
 local function onExtensionLoaded()
@@ -855,6 +865,7 @@ M.onUpdate             = onUpdate
 M.onClientEndMission   = onClientEndMission
 M.onClientStartMission = onClientStartMission
 M.onWorldReadyState    = onWorldReadyState
+M.onUIInitialised      = onUIInitialised
 -- UI
 M.openURL              = openURL
 M.makeRequest          = makeRequest

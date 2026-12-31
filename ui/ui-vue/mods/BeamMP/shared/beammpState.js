@@ -345,7 +345,7 @@ function getBiggestPlayerCount() {
   return Math.max(...state.servers.value.map(server => Number(server.players || 0)))
 }
 
-function applyFilters(items, view) {
+function applyFilters(items, view, showIncompatible = state.filters.value.showIncompatible) {
   const f = state.filters.value
   const tags = (f.selectedTags || []).map(tag => String(tag.raw || tag).toLowerCase())
   const maps = f.selectedMaps || []
@@ -364,7 +364,7 @@ function applyFilters(items, view) {
 
     // servers this launcher can't join are hidden unless asked for; favorites and recents keep them
     // visible (marked) so players can see why a server they know no longer works
-    if (!["compatible", "unknown"].includes(server.compatibility) && !f.showIncompatible && view !== "favorites" && view !== "recent") return false
+    if (!["compatible", "unknown"].includes(server.compatibility) && !showIncompatible && view !== "favorites" && view !== "recent") return false
 
     const checks = []
 
@@ -863,6 +863,13 @@ const visibleServers = computed(() => {
     .map(({ server }) => server)
 })
 
+// True when the list is empty only because its servers use another protocol version
+const onlyIncompatibleServers = computed(() => {
+  if (visibleServers.value.length > 0 || state.filters.value.showIncompatible) return false
+  if (state.view.value === "favorites" || state.view.value === "recent") return false
+  return applyFilters(state.servers.value, state.view.value, true).length > 0
+})
+
 export function useBeamMPState(events) {
   const { api } = useBridge()
   if (!bridgeApi) bridgeApi = api
@@ -894,6 +901,7 @@ export function useBeamMPState(events) {
     joinProblem,
     launcherTooOld,
     loadFavorites,
+    onlyIncompatibleServers,
     login,
     logout,
     modList,

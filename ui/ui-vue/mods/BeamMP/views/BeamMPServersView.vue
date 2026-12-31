@@ -66,6 +66,15 @@
                 </section>
               </td>
             </tr>
+            <tr v-if="onlyIncompatibleServers" class="recent-empty-row">
+              <td colspan="4">
+                <section class="recent-empty-state" role="status">
+                  <p>{{ $tt("ui.beammp.serverBrowser.compatibility.allHidden") }}</p>
+                  <BngButton accent="secondary" @click="showIncompatibleServers">{{
+                    $tt("ui.beammp.serverBrowser.filters.showIncompatible") }}</BngButton>
+                </section>
+              </td>
+            </tr>
             <template v-for="server in renderedServers" :key="server.id">
               <tr class="server-row"
                 :class="[serverCategoryClass(server), { selected: state.selectedServerId.value === server.id, incompatible: !isJoinable(server) }]"
@@ -427,6 +436,7 @@ const {
   joinProblem,
   launcherTooOld,
   modList,
+  onlyIncompatibleServers,
   removeFavorite,
   requestServerList,
   resetFilters,
@@ -696,6 +706,14 @@ function updatePlayerCountFilter(key, value) {
     [key]: value,
   }
   queueFilterUpdate()
+}
+
+function showIncompatibleServers() {
+  uiFilters.value = {
+    ...uiFilters.value,
+    showIncompatible: true,
+  }
+  applyFiltersNow()
 }
 
 function normalizeFilters(filters = {}) {

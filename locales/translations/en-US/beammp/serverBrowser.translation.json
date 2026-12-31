@@ -62,6 +62,7 @@
     "ui.beammp.serverBrowser.filters.showIncompatibleTooltip": "Also list servers that use a different BeamMP network protocol. You can't join them.",
     "ui.beammp.serverBrowser.compatibility.serverOutdated": "This server runs an older BeamMP server version and can't be joined with your launcher. Ask the server owner to update the server.",
     "ui.beammp.serverBrowser.compatibility.launcherOutdated": "This server needs a newer BeamMP launcher. Restart BeamMP to update.",
+    "ui.beammp.serverBrowser.compatibility.allHidden": "All servers found here use a different BeamMP version, usually an older one, so you can't join them yet. They are hidden. To see them anyway, use the button below or the option under Compatibility in the filters.",
     "ui.beammp.serverBrowser.compatibility.launcherTooOld": "Your BeamMP launcher is too old for this version of the BeamMP mod. Close the game and update the launcher. If it doesn't update by itself, download the newest version from beammp.com.",
     "ui.beammp.serverBrowser.compatibility.launcherVersion": "Your launcher version:",
     "ui.beammp.serverBrowser.compatibility.versions": "Network protocol (server / yours):"

@@ -546,6 +546,7 @@ end
 --- Requests the map from the launcher
 -- @usage MPCoreNetwork.requestMap()
 local function requestMap()
+	if not loadMods then log('W', 'requestMap', 'The join was cancelled while its mods were loading, not requesting the map') return end
 	log('M', 'requestMap', 'Requesting map!')
 	send('M') -- request map string from launcher 
 	status = "LoadingMap"
@@ -584,6 +585,10 @@ local function promptAutoJoin(params)
 end
 
 local function handleModWarning(params)
+	if not currentServer then -- the join was cancelled, but the launcher keeps waiting until it gets an answer
+		send('WN')
+		return
+	end
 	if params == 'MODS_FOUND' and settings.getValue("skipModSecurityWarning", false) == false and not currentServer.skipModWarning then
 		guihooks.trigger('onBeamMPDownloadSecurityPrompt', params)
 	else 
@@ -596,6 +601,23 @@ local function requestServerInfo(ip_port)
 	send('I' .. ip_port)
 end
 
+--- Handles the mod list, which is sent once the launcher is connected to the server and also when connecting failed.
+-- A join that was cancelled while the launcher was still connecting gets it too, after leaveServer already cleaned up.
+-- @param params string The mods from the server in string form.
+local function handleModList(params)
+	if not currentServer then log('W', 'handleModList', 'Ignoring the mod list of a cancelled join') return end
+	setMods(params)
+	status = "LoadingResources"
+end
+
+--- Handles the map name, which starts the loading of the map.
+-- @param params string The map of the server
+local function handleMap(params)
+	if not currentServer then log('W', 'handleMap', 'Ignoring the map of a cancelled join') return end
+	log('W', 'HandleNetwork', 'Received Map! '..params)
+	loadLevel(params)
+end
+
 -- VV============= EVENTS =============VV
 
 --- Handle network message events.
@@ -606,8 +628,8 @@ local HandleNetwork = {
 	['A'] = function(params) receiveLauncherHeartbeat() end, -- Launcher heartbeat
 	['B'] = function(params) serverList = params; sendBeamMPInfo() end, -- Server list received
 	['J'] = function(params) promptAutoJoin(params) end, -- Automatic Server Joining
-	['L'] = function(params) setMods(params) status = "LoadingResources" end, --received after sending 'C' packet
-	['M'] = function(params) log('W', 'HandleNetwork', 'Received Map! '..params) loadLevel(params) end,
+	['L'] = function(params) handleModList(params) end, --received after sending 'C' packet
+	['M'] = function(params) handleMap(params) end,
 	['N'] = function(params) loginReceived(params) end,
 	['P'] = function(params) setProxyPort(params) end,
 	['U'] = function(params) handleU(params) end, -- Loading into server UI, handles loading mods, pre-join kick messages and ping

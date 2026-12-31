@@ -139,6 +139,9 @@ const launcherTooOld = computed(() => {
 })
 
 let listenersReady = false
+let joinAttempt = 0
+const serverListWaiters = []
+const SERVER_LIST_TIMEOUT_MS = 8000
 let lastExtensionErrorNotificationAt = 0
 const EXTENSION_ERROR_NOTIFICATION_COOLDOWN_MS = 10000
 const LUA_IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -528,6 +531,20 @@ async function requestServerList() {
   extensionCommand("MPCoreNetwork", "requestServerList")
 }
 
+// Requests the server list and waits for it. Returns false when no list came.
+// During a session the current list is all there is: asking the launcher for a new one ends the session.
+async function refreshServerList() {
+  if (await extensionCall("MPCoreNetwork", "isMPSession")) return true
+  return await new Promise(resolve => {
+    const timeout = setTimeout(() => resolve(false), SERVER_LIST_TIMEOUT_MS)
+    serverListWaiters.push(() => {
+      clearTimeout(timeout)
+      resolve(true)
+    })
+    requestServerList()
+  })
+}
+
 async function connectToLauncher() {
   extensionCommand("MPCoreNetwork", "connectToLauncher")
 }
@@ -571,8 +588,22 @@ async function connectToServer(ip, port, name = "", skipModWarning = false) {
   const useIp = (ip || "127.0.0.1").trim()
   const usePort = Number(port || "30814")
   const endpoint = `${useIp}:${usePort}`
-  const listedServer = state.servers.value.find(server => server.endpoint === endpoint)
-  const problem = joinProblem(listedServer)
+  const attempt = ++joinAttempt
+  const findListed = () => state.servers.value.find(server => server.endpoint === endpoint)
+  let listedServer = findListed()
+  let problem = joinProblem(listedServer)
+  if (problem && problem !== "launcherTooOld") {
+    // the list may be from before the server was updated, so check a new one before refusing
+    state.loadingOverlayVisible.value = true
+    state.loadingStatus.value = ""
+    state.downloadingMods.value = []
+    const refreshed = await refreshServerList()
+    if (attempt !== joinAttempt) return // cancelled, or joining another server by now
+    state.loadingOverlayVisible.value = false
+    listedServer = findListed()
+    // without a new list just try, the launcher explains a refused join
+    problem = refreshed ? joinProblem(listedServer) : ""
+  }
   if (problem) {
     // the launcher would be refused by this server (or refuse it), so don't try
     console.warn(`Not joining ${endpoint}: network protocol ${listedServer.cversion || "unknown"}, ${problem}`)
@@ -594,6 +625,7 @@ async function connectToServer(ip, port, name = "", skipModWarning = false) {
 }
 
 function closeLoadingOverlay() {
+  joinAttempt++
   state.loadingOverlayVisible.value = false
   state.loadingStatus.value = ""
   state.downloadingMods.value = []
@@ -697,7 +729,10 @@ function ensureListeners(events) {
   if (listenersReady) return
   listenersReady = true
 
-  events.on("onBeamMPServerListReceived", data => readServerList(data))
+  events.on("onBeamMPServerListReceived", data => {
+    readServerList(data)
+    serverListWaiters.splice(0).forEach(done => done())
+  })
   events.on("onBeamMPInfo", data => {
     state.beammpMetrics.value = {
       ...state.beammpMetrics.value,

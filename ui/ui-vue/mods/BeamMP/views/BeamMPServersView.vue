@@ -42,6 +42,12 @@
           >{{ visibleServers.length }}{{ state.view.value === 'servers' ? " / " + allServersCount : "" }} {{ $tt("ui.beammp.serverBrowser.visibleServers") }}</span>
         </header>
 
+        <p v-if="launcherTooOld" class="incompatible-notice" role="alert">
+          {{ $tt("ui.beammp.serverBrowser.compatibility.launcherTooOld") }}
+          <small>{{ $tt("ui.beammp.serverBrowser.compatibility.launcherVersion") }}
+            {{ state.beammpMetrics.value.beammpLauncherVer }}</small>
+        </p>
+
         <table class="servers-table">
           <thead>
             <tr>
@@ -142,10 +148,8 @@
                     </section>
 
                     <p v-if="!isJoinable(server)" class="incompatible-notice">
-                      {{ $tt(server.compatibility === "launcherOutdated"
-                        ? "ui.beammp.serverBrowser.compatibility.launcherOutdated"
-                        : "ui.beammp.serverBrowser.compatibility.serverOutdated") }}
-                      <small>{{ $tt("ui.beammp.serverBrowser.compatibility.versions") }}
+                      {{ $tt(`ui.beammp.serverBrowser.compatibility.${joinProblem(server)}`) }}
+                      <small v-if="!launcherTooOld">{{ $tt("ui.beammp.serverBrowser.compatibility.versions") }}
                         {{ server.cversion || "?" }} / {{ protocolVersion }}</small>
                     </p>
 
@@ -420,6 +424,8 @@ const {
   connectToServer,
   formatBytes,
   isFavorite,
+  joinProblem,
+  launcherTooOld,
   modList,
   removeFavorite,
   requestServerList,
@@ -908,7 +914,7 @@ function serverCategoryClass(server) {
 
 // "unknown" (no version in the list) stays joinable: the launcher explains a refused join
 function isJoinable(server) {
-  return server?.compatibility === "compatible" || server?.compatibility === "unknown"
+  return !joinProblem(server)
 }
 
 async function join(server) {

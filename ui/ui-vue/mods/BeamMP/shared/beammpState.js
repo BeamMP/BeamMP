@@ -49,6 +49,14 @@ function protocolCompatibility(cversion) {
   return PROTOCOL_VERSION.minor >= server.minor ? "compatible" : "launcherOutdated"
 }
 
+// Reason why the launcher can't join this server, or "" when it can be tried. A launcher that wasn't
+// updated along with the mod (Linux, or started with --no-update) is the problem itself, not the servers.
+function joinProblem(server) {
+  if (!server || server.compatibility === "unknown") return ""
+  if (launcherTooOld.value) return "launcherTooOld"
+  return server.compatibility === "compatible" ? "" : server.compatibility
+}
+
 const tagThemes = {
   Freeroam: "",
   Roleplay: "",
@@ -123,6 +131,12 @@ const state = {
   recents: ref(loadRecents()),
   view: ref("servers"),
 }
+
+// The launcher reports its own version ("3.0"); its major version follows the network protocol's.
+const launcherTooOld = computed(() => {
+  const launcher = parseProtocolVersion(state.beammpMetrics.value.beammpLauncherVer)
+  return Boolean(launcher) && launcher.major < PROTOCOL_VERSION.major
+})
 
 let listenersReady = false
 let lastExtensionErrorNotificationAt = 0
@@ -505,6 +519,9 @@ async function refreshConnectionState() {
     state.loggedIn.value = false
   }
   state.auth.value = authResult || {}
+  // also known without a server list, which is what normally brings it
+  const launcherVersion = await getLauncherVersion()
+  if (launcherVersion) state.beammpMetrics.value = { ...state.beammpMetrics.value, beammpLauncherVer: launcherVersion }
 }
 
 async function requestServerList() {
@@ -536,8 +553,7 @@ async function logout() {
   state.auth.value = {}
 }
 
-function notifyIncompatibleServer(server) {
-  const reason = server.compatibility === "launcherOutdated" ? "launcherOutdated" : "serverOutdated"
+function notifyJoinProblem(reason) {
   const notification = bridgeApi.serializeToLua({
     type: "error",
     title: "BeamMP",
@@ -556,12 +572,15 @@ async function connectToServer(ip, port, name = "", skipModWarning = false) {
   const usePort = Number(port || "30814")
   const endpoint = `${useIp}:${usePort}`
   const listedServer = state.servers.value.find(server => server.endpoint === endpoint)
-  if (listedServer && !["compatible", "unknown"].includes(listedServer.compatibility)) {
+  const problem = joinProblem(listedServer)
+  if (problem) {
     // the launcher would be refused by this server (or refuse it), so don't try
-    console.warn(`Not joining ${endpoint}: network protocol ${listedServer.cversion || "unknown"} is ${listedServer.compatibility}`)
-    notifyIncompatibleServer(listedServer)
+    console.warn(`Not joining ${endpoint}: network protocol ${listedServer.cversion || "unknown"}, ${problem}`)
+    notifyJoinProblem(problem)
     return
   }
+  // a server without a known version can still be tried, but say why it may fail
+  if (launcherTooOld.value) notifyJoinProblem("launcherTooOld")
   addRecent(listedServer || {
     ip: useIp,
     port: usePort,
@@ -837,6 +856,8 @@ export function useBeamMPState(events) {
     guestLogin,
     isFavorite,
     isRecent,
+    joinProblem,
+    launcherTooOld,
     loadFavorites,
     login,
     logout,

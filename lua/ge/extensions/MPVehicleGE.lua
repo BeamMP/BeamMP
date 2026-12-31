@@ -2065,7 +2065,11 @@ local function onServerVehicleEdited(serverID, data)
 	players_vehicle_configs[serverID].rot = saveVehicleRot
 
 
-	if settings.getValue("enableSpawnQueue") and not (settings.getValue("queueSkipUnicycle") and decodedData.jbm == "unicycle") then
+	local useQueue = settings.getValue("enableSpawnQueue") and not (settings.getValue("queueSkipUnicycle") and decodedData.jbm == "unicycle")
+
+	if not useQueue and vehicles[serverID].spawnQueue then
+		vehicles[serverID].editQueue = data -- the spawn is still waiting for its frame, this is applied right after it
+	elseif useQueue then
 		vehicles[serverID].editQueue = data
 		queueWaiting = true
 		log('I', 'onServerVehicleEdited', "edit "..serverID.." queued")

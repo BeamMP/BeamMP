@@ -364,6 +364,15 @@ local function parseMapName(map) -- TODO: finish
 	end
 end
 
+--- Restores the freeroam function that loadLevel switched off, so freeroam traffic works again after the join or session.
+local function restoreFreeroamOnPlayerCameraReady()
+	if not originalFreeroamOnPlayerCameraReady then return end
+	if freeroam_freeroam and freeroam_freeroam.onPlayerCameraReady == nop then
+		freeroam_freeroam.onPlayerCameraReady = originalFreeroamOnPlayerCameraReady
+	end
+	originalFreeroamOnPlayerCameraReady = nil
+end
+
 --- Load the desired map/level by name.
 -- @param map string The Map String
 -- @usage MPCoreNetwork.loadLevel('/levels/gridmap_v2/info.json')
@@ -488,6 +497,7 @@ local function leaveServer(goBack)
 	loadMods = false
 	currentServer = nil
 	status = "" -- Reset status
+	restoreFreeroamOnPlayerCameraReady() -- a join that ends before the map is loaded never gets to runPostJoin
 	updateUiTimer = 0
 	UI.updateLoading("")
 	UI.clearPauseMenuModButtons()
@@ -745,9 +755,7 @@ end
 runPostJoin = function() -- gets called once loaded into a map
 	log('W', 'runPostJoin', 'isGoingMpSession: '..tostring(isGoingMpSession))
 	log('W', 'runPostJoin', 'isMpSession: '..tostring(isMpSession))
-	if freeroam_freeroam.onPlayerCameraReady == nop and originalFreeroamOnPlayerCameraReady then -- restore function to original once already loaded in so it works if user switches to freeroam
-		freeroam_freeroam.onPlayerCameraReady = originalFreeroamOnPlayerCameraReady
-	end
+	restoreFreeroamOnPlayerCameraReady() -- once already loaded in, so it works if user switches to freeroam
 	if isMpSession and isGoingMpSession then
 		extensions.hook('onBeamMPPostJoin')
 		spawn.preventPlayerSpawning = false -- re-enable spawning of default vehicle so it gets spawned if the user switches to freeroam

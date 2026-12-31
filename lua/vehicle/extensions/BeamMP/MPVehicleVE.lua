@@ -79,7 +79,10 @@ local function disableForRemote()
 	-- recovery points, you can't recover another player's vehicle and their resets come from the server
 	recovery.updateGFX = nop
 
-	-- UI messages, the stalled engine one has no check for who's in the vehicle and is sent every frame while it's stalled
+	-- UI messages, only seen while you're spectating this vehicle, like the stalled engine one that's sent for as long as
+	-- it's stalled. message and messageForSeatedPlayers don't go through guihooks.trigger
+	guihooks.message = nop
+	guihooks.messageForSeatedPlayers = nop
 	local trigger = guihooks.trigger
 	guihooks.trigger = function(hookName, ...)
 		if hookName == "Message" then return end

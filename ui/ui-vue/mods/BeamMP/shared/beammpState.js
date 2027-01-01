@@ -744,8 +744,11 @@ const visibleServers = computed(() => {
     const addTimes = Object.fromEntries(state.favorites.value.map(f => [`${f.ip}:${f.port}`, f.addTime || 0]))
     return [...byFilter].sort((a, b) => (addTimes[a.endpoint] || 0) - (addTimes[b.endpoint] || 0))
   }
-  // Official servers first; everything else keeps the API's order.
-  return [...byFilter].sort((a, b) => Boolean(b.official) - Boolean(a.official))
+  // Official servers first and A-Z; everything else keeps the API's order.
+  const name = server => server.sortName || server.strippedName || ""
+  return [...byFilter].sort((a, b) =>
+    Boolean(b.official) - Boolean(a.official)
+    || (a.official && b.official ? name(a).localeCompare(name(b), undefined, { numeric: true }) : 0))
 })
 
 export function useBeamMPState(events) {

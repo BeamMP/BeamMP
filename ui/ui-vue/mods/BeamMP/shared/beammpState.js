@@ -739,21 +739,16 @@ const visibleServers = computed(() => {
       })
       .map(({ server }) => server)
   }
-  return byFilter
-    .map((server, index) => ({ server, index }))
-    .sort((a, b) => {
-      if (state.view.value === "servers") {
-        if (a.server.official && b.server.official) {
-          return (a.server.sortName || a.server.strippedName || "")
-            .localeCompare(b.server.sortName || b.server.strippedName || "", undefined, { numeric: true }) || a.index - b.index
-        }
-        if (a.server.official) return -1
-        if (b.server.official) return 1
-      }
-      return (a.server.sortName || a.server.strippedName || "")
-        .localeCompare(b.server.sortName || b.server.strippedName || "", undefined, { numeric: true }) || a.index - b.index
-    })
-    .map(({ server }) => server)
+  // Favorites are shown in the order they were added, oldest first.
+  if (state.view.value === "favorites") {
+    const addTimes = Object.fromEntries(state.favorites.value.map(f => [`${f.ip}:${f.port}`, f.addTime || 0]))
+    return [...byFilter].sort((a, b) => (addTimes[a.endpoint] || 0) - (addTimes[b.endpoint] || 0))
+  }
+  // Official servers first and A-Z; everything else keeps the API's order.
+  const name = server => server.sortName || server.strippedName || ""
+  return [...byFilter].sort((a, b) =>
+    Boolean(b.official) - Boolean(a.official)
+    || (a.official && b.official ? name(a).localeCompare(name(b), undefined, { numeric: true }) : 0))
 })
 
 export function useBeamMPState(events) {

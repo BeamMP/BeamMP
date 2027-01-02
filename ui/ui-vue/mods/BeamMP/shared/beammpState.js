@@ -71,7 +71,7 @@ const officialMaps = [
   "Template",
   "Utah",
   "West Coast Usa",
-  "North Cascades"
+  "Snowy Mountains",
 ]
 
 const state = {
